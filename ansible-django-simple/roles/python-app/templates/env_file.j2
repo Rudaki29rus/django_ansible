@@ -1,0 +1,15 @@
+# Django Settings
+DJANGO_SECRET_KEY={{ django_secret_key }}
+DJANGO_DEBUG={{ django_debug }}
+DJANGO_SETTINGS_MODULE={{ django_project }}.settings
+
+# Database
+DATABASE_NAME={{ db_name }}
+DATABASE_USER={{ db_user }}
+DATABASE_PASSWORD={{ db_password }}
+DATABASE_HOST=localhost
+DATABASE_PORT=5432
+
+# Gunicorn
+GUNICORN_WORKERS={{ gunicorn_workers }}
+GUNICORN_BIND={{ gunicorn_bind }}

@@ -1,0 +1,26 @@
+# System user
+system_user: django
+system_group: django
+
+# Application
+app_name: myapp
+app_dir: /opt/{{ app_name }}
+venv_dir: "{{ app_dir }}/venv"
+django_project: myproject
+
+# PostgreSQL
+db_name: "{{ app_name }}_db"
+db_user: "{{ app_name }}_user"
+db_password: "change_this_password_123"
+
+# Django
+django_secret_key: "django-insecure-change-this-secret-key-456"
+django_debug: "False"
+django_allowed_hosts: ["192.168.0.111", "localhost", "127.0.0.1"]
+
+# Gunicorn
+gunicorn_workers: 3
+gunicorn_bind: "127.0.0.1:8000"
+
+# Nginx
+nginx_domain: "192.168.0.111"

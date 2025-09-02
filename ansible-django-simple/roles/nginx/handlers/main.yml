@@ -1,0 +1,12 @@
+---
+- name: restart nginx
+  service:
+    name: nginx
+    state: restarted
+  listen: "nginx config updated"
+
+- name: reload nginx
+  service:
+    name: nginx
+    state: reloaded
+  listen: "nginx site updated"

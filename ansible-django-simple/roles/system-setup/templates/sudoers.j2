@@ -1,0 +1,2 @@
+{{ system_user }} ALL=(ALL) NOPASSWD: /bin/systemctl restart gunicorn-{{ app_name }}
+{{ system_user }} ALL=(ALL) NOPASSWD: /bin/systemctl reload nginx

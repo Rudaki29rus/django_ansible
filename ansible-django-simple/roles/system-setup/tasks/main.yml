@@ -1,0 +1,49 @@
+---
+- name: Update system packages
+  apt:
+    update_cache: yes
+    upgrade: dist
+
+- name: Install basic packages
+  apt:
+    name:
+      - curl
+      - wget
+      - git
+      - vim
+      - ufw
+    state: present
+
+- name: Create application user
+  user:
+    name: "{{ system_user }}"
+    group: "{{ system_group }}"
+    shell: /bin/bash
+    create_home: yes
+    home: "/home/{{ system_user }}"
+
+- name: Create app directory
+  file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+    mode: '0755'
+
+- name: Setup sudo access for user
+  copy:
+    content: "{{ system_user }} ALL=(ALL) NOPASSWD: /bin/systemctl restart gunicorn-{{ app_name }}, /bin/systemctl reload nginx"
+    dest: "/etc/sudoers.d/{{ system_user }}"
+    mode: '0440'
+  notify: sudoers updated
+
+- name: Configure firewall
+  ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "22"
+    - "80"
+    - "443"
+  notify: ufw updated

@@ -1,0 +1,18 @@
+[Unit]
+Description=Gunicorn for {{ app_name }}
+After=network.target
+
+[Service]
+User={{ system_user }}
+Group={{ system_group }}
+WorkingDirectory={{ app_dir }}/src
+EnvironmentFile={{ app_dir }}/.env
+ExecStart={{ venv_dir }}/bin/gunicorn \
+    --workers {{ gunicorn_workers }} \
+    --bind {{ gunicorn_bind }} \
+    {{ django_project }}.wsgi:application
+
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

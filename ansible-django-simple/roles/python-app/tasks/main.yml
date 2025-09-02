@@ -1,0 +1,221 @@
+---
+- name: Install Python and dependencies
+  apt:
+    name:
+      - python3-pip
+      - python3-venv
+      - python3-dev
+      - libpq-dev
+    state: present
+
+- name: Create virtual environment
+  command:
+    cmd: "python3 -m venv {{ venv_dir }}"
+    creates: "{{ venv_dir }}"
+  become_user: "{{ system_user }}"
+
+- name: Deploy requirements.txt
+  template:
+    src: requirements.txt.j2
+    dest: "{{ app_dir }}/requirements.txt"
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+
+- name: Install Python packages
+  pip:
+    requirements: "{{ app_dir }}/requirements.txt"
+    virtualenv: "{{ venv_dir }}"
+  become_user: "{{ system_user }}"
+
+- name: Create Django project structure
+  file:
+    path: "{{ app_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+  loop:
+    - "src"
+    - "static"
+    - "media"
+    - "logs"
+
+- name: Create Django project directory
+  file:
+    path: "{{ app_dir }}/src/{{ django_project }}"
+    state: directory
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+
+- name: Create basic Django project files
+  copy:
+    content: "# Django project: {{ django_project }}"
+    dest: "{{ app_dir }}/src/{{ django_project }}/__init__.py"
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+
+- name: Create Django WSGI file
+  copy:
+    content: |
+      # WSGI config for {{ django_project }} project.
+      #
+      # It exposes the WSGI callable as a module-level variable named ``application``.
+      #
+      # For more information on this file, see
+      # https://docs.djangoproject.com/en/4.2/howto/deployment/wsgi/
+
+      import os
+
+      from django.core.wsgi import get_wsgi_application
+
+      os.environ.setdefault('DJANGO_SETTINGS_MODULE', '{{ django_project }}.settings')
+
+      application = get_wsgi_application()
+    dest: "{{ app_dir }}/src/{{ django_project }}/wsgi.py"
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+
+- name: Create Django URLs file
+  copy:
+    content: |
+      # URL configuration for {{ django_project }} project.
+      #
+      # The `urlpatterns` list routes URLs to views. For more information please see:
+      #     https://docs.djangoproject.com/en/4.2/topics/http/urls/
+      # Examples:
+      # Function views
+      #     1. Add an import:  from my_app import views
+      #     2. Add a URL to urlpatterns:  path('', views.home, name='home')
+      # Class-based views
+      #     1. Add an import:  from other_app.views import Home
+      #     2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
+      # Including another URLconf
+      #     1. Import the include() function: from django.urls import include, path
+      #     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
+      
+      from django.contrib import admin
+      from django.urls import path
+
+      urlpatterns = [
+          path('admin/', admin.site.urls),
+      ]
+    dest: "{{ app_dir }}/src/{{ django_project }}/urls.py"
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+
+- name: Create Django manage.py
+  copy:
+    content: |
+      #!/usr/bin/env python
+      # Django's command-line utility for administrative tasks.
+      import os
+      import sys
+
+      def main():
+          # Run administrative tasks.
+          os.environ.setdefault('DJANGO_SETTINGS_MODULE', '{{ django_project }}.settings')
+          try:
+              from django.core.management import execute_from_command_line
+          except ImportError as exc:
+              raise ImportError(
+                  "Couldn't import Django. Are you sure it's installed and "
+                  "available on your PYTHONPATH environment variable? Did you "
+                  "forget to activate a virtual environment?"
+              ) from exc
+          execute_from_command_line(sys.argv)
+
+      if __name__ == '__main__':
+          main()
+    dest: "{{ app_dir }}/src/manage.py"
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+    mode: '0755'
+
+- name: Deploy environment file
+  template:
+    src: env_file.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+    mode: '0600'
+
+- name: Deploy Django settings
+  template:
+    src: settings.py.j2
+    dest: "{{ app_dir }}/src/{{ django_project }}/settings.py"
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+
+- name: Deploy Django URLs configuration
+  template:
+    src: urls.py.j2
+    dest: "{{ app_dir }}/src/{{ django_project }}/urls.py"
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+  notify: django app updated
+
+- name: Test PostgreSQL connection with psql
+  command: psql -h localhost -d {{ db_name }} -U {{ db_user }} -c "SELECT 1"
+  environment:
+    PGPASSWORD: "{{ db_password }}"
+  register: psql_test
+  ignore_errors: yes
+
+- name: Show psql connection test result
+  debug:
+    msg: "PSQL connection test: RC={{ psql_test.rc }}, STDOUT='{{ psql_test.stdout }}', STDERR='{{ psql_test.stderr }}'"
+
+- name: Check if database is accessible via psql
+  fail:
+    msg: "Database is not accessible via psql. Check PostgreSQL configuration. Error: {{ psql_test.stderr }}"
+  when: psql_test.rc != 0
+
+- name: Run Django migrations
+  command:
+    cmd: "{{ venv_dir }}/bin/python manage.py migrate --noinput"
+    chdir: "{{ app_dir }}/src"
+  become_user: "{{ system_user }}"
+  environment:
+    DJANGO_SETTINGS_MODULE: "{{ django_project }}.settings"
+
+- name: Collect static files
+  command:
+    cmd: "{{ venv_dir }}/bin/python manage.py collectstatic --noinput"
+    chdir: "{{ app_dir }}/src"
+  become_user: "{{ system_user }}"
+  environment:
+    DJANGO_SETTINGS_MODULE: "{{ django_project }}.settings"
+
+- name: Create Django superuser (skip if exists)
+  command:
+    cmd: "{{ venv_dir }}/bin/python manage.py createsuperuser --noinput --username admin --email admin@example.com"
+    chdir: "{{ app_dir }}/src"
+  become_user: "{{ system_user }}"
+  environment:
+    DJANGO_SETTINGS_MODULE: "{{ django_project }}.settings"
+    DJANGO_SUPERUSER_PASSWORD: "{{ db_password }}"
+  ignore_errors: yes
+
+- name: Deploy Gunicorn service
+  template:
+    src: gunicorn.service.j2
+    dest: "/etc/systemd/system/gunicorn-{{ app_name }}.service"
+  notify: gunicorn service updated
+
+- name: Enable Gunicorn service
+  systemd:
+    name: "gunicorn-{{ app_name }}"
+    enabled: yes
+    state: started
+- name: Create templates directory
+  file:
+    path: "{{ app_dir }}/src/templates"
+    state: directory
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"
+
+- name: Deploy index template
+  template:
+    src: index.html.j2
+    dest: "{{ app_dir }}/src/templates/index.html"
+    owner: "{{ system_user }}"
+    group: "{{ system_group }}"

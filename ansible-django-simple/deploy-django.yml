@@ -1,0 +1,16 @@
+---
+- name: Deploy Django application
+  hosts: all
+  become: yes
+
+  roles:
+    - role: system-setup
+    - role: postgresql
+    - role: python-app
+    - role: nginx
+
+  handlers:
+    - include: roles/system-setup/handlers/main.yml
+    - include: roles/postgresql/handlers/main.yml
+    - include: roles/python-app/handlers/main.yml
+    - include: roles/nginx/handlers/main.yml

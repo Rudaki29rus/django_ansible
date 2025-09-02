@@ -1,0 +1,33 @@
+from django.contrib import admin
+from django.urls import path
+from django.http import HttpResponse
+
+def home_view(request):
+    return HttpResponse("""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>{{ app_name }} - Django App</title>
+        <style>
+            body { font-family: Arial, sans-serif; margin: 40px; }
+            h1 { color: #333; }
+            .success { color: green; font-weight: bold; }
+        </style>
+    </head>
+    <body>
+        <h1>🎉 Успех!</h1>
+        <p class="success">Django приложение успешно развернуто с помощью Ansible!</p>
+        <p><strong>Приложение:</strong> {{ app_name }}</p>
+        <p><strong>Сервер:</strong> {{ inventory_hostname }}</p>
+        <p><strong>Дата развертывания:</strong> {{ ansible_date_time.date }}</p>
+        <br>
+        <p><a href="/admin/" style="color: #007bff; text-decoration: none;">➡️ Перейти в админ-панель</a></p>
+        <p><a href="/static/" style="color: #007bff; text-decoration: none;">📁 Статические файлы</a></p>
+    </body>
+    </html>
+    """)
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('', home_view, name='home'),
+]
